@@ -8,7 +8,7 @@ const routes = [
     component: () => import('./views/Login.vue')
   },
   {
-    path: '/x9k2m7p4',
+    path: '/register',
     name: 'Register',
     component: () => import('./views/Register.vue')
   },

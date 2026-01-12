@@ -29,6 +29,9 @@
         </div>
         <button type="submit" class="btn" :disabled="loading">登录</button>
       </form>
+      <p class="switch" @click="$router.push('/register')">
+        没有账号？点击注册
+      </p>
       <p v-if="error" class="error">{{ error }}</p>
     </div>
   </div>
@@ -130,6 +133,10 @@ async function handleSubmit() {
   color: #576b95;
   cursor: pointer;
   font-size: 14px;
+}
+
+.switch:hover {
+  text-decoration: underline;
 }
 
 .error {

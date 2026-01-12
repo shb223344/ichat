@@ -25,6 +25,9 @@
       </form>
       <p v-if="error" class="error">{{ error }}</p>
       <p v-if="success" class="success">注册成功，请返回登录</p>
+      <p class="switch" @click="$router.push('/login')">
+        已有账号？返回登录
+      </p>
     </div>
   </div>
 </template>
@@ -125,5 +128,17 @@ async function handleSubmit() {
   color: #07c160;
   margin-top: 16px;
   font-size: 14px;
+}
+
+.switch {
+  text-align: center;
+  margin-top: 16px;
+  color: #576b95;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.switch:hover {
+  text-decoration: underline;
 }
 </style>
