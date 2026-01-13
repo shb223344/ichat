@@ -39,6 +39,12 @@ const routes = [
     name: 'Chat',
     component: () => import('./views/Chat.vue'),
     meta: { requiresAuth: true }
+  },
+  {
+    path: '/group/:id',
+    name: 'GroupChat',
+    component: () => import('./views/GroupChat.vue'),
+    meta: { requiresAuth: true }
   }
 ]
 

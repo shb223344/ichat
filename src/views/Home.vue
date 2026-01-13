@@ -1,18 +1,7 @@
 <template>
   <div class="home">
     <header class="header">
-      <button class="header-btn left" @click="refresh">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M23 4v6h-6M1 20v-6h6"/>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
-        </svg>
-      </button>
       <h1 class="title">{{ pageTitle }}</h1>
-      <button class="header-btn right" @click="handleLogout">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
-        </svg>
-      </button>
     </header>
     
     <main class="main">
@@ -56,14 +45,6 @@ const pageTitle = computed(() => {
   return route.path === '/chats' ? 'iChat' : '通讯录'
 })
 
-async function refresh() {
-  if (route.path === '/chats') {
-    await chatStore.fetchConversations()
-  } else {
-    await chatStore.fetchUsers()
-  }
-}
-
 onMounted(() => {
   chatStore.subscribeGlobal()
 })
@@ -73,12 +54,6 @@ onUnmounted(() => {
 })
 
 watch(() => route.path, () => {})
-
-function handleLogout() {
-  chatStore.unsubscribeGlobal()
-  userStore.logout()
-  router.push('/login')
-}
 </script>
 
 <style scoped>
@@ -97,29 +72,12 @@ function handleLogout() {
   justify-content: center;
   background: #ededed;
   flex-shrink: 0;
-  position: relative;
 }
 
 .title {
   font-size: 17px;
   font-weight: 500;
   color: #000;
-}
-
-.header-btn {
-  position: absolute;
-  background: none;
-  border: none;
-  color: #000;
-  padding: 4px;
-}
-
-.header-btn.left {
-  left: 12px;
-}
-
-.header-btn.right {
-  right: 12px;
 }
 
 .main {

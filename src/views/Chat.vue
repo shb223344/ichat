@@ -7,10 +7,10 @@
         </svg>
       </button>
       <span class="title">{{ route.query.name }}</span>
-      <button class="refresh-btn" @click="refreshMessages">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M23 4v6h-6M1 20v-6h6"/>
-          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+      <button class="add-btn" @click="showCreateGroup = true">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
       </button>
     </header>
@@ -23,9 +23,12 @@
         :class="{ mine: msg.sender_id === userStore.user?.id }"
       >
         <div class="avatar">{{ msg.sender_id === userStore.user?.id ? userStore.user?.username?.charAt(0)?.toUpperCase() : route.query.name?.charAt(0)?.toUpperCase() }}</div>
-        <div class="bubble">
-          <img v-if="msg.type === 'image'" :src="msg.content" class="msg-img" @click="previewImage(msg.content)" />
-          <span v-else>{{ msg.content }}</span>
+        <div class="bubble-wrap">
+          <div class="bubble">
+            <img v-if="msg.type === 'image'" :src="msg.content" class="msg-img" @click="previewImage(msg.content)" />
+            <span v-else>{{ msg.content }}</span>
+          </div>
+          <div class="msg-time">{{ formatMsgTime(msg.created_at) }}</div>
         </div>
       </div>
     </div>
@@ -68,6 +71,40 @@
         <span>图片上传中...</span>
       </div>
     </div>
+
+    <!-- 创建群聊弹窗 -->
+    <div v-if="showCreateGroup" class="modal-mask" @click.self="closeCreateGroup">
+      <div class="modal">
+        <div class="modal-header">
+          <span>创建群聊</span>
+          <button class="modal-close" @click="closeCreateGroup">×</button>
+        </div>
+        <div class="modal-body">
+          <input v-model="groupName" type="text" class="group-name-input" placeholder="输入群名称" />
+          <div class="user-list">
+            <div
+              v-for="user in allUsers"
+              :key="user.id"
+              class="user-item"
+              :class="{ selected: selectedUsers.includes(user.id) }"
+              @click="toggleUser(user.id)"
+            >
+              <div class="user-avatar">{{ user.username?.charAt(0)?.toUpperCase() }}</div>
+              <span class="user-name">{{ user.username }}</span>
+              <div class="check-box">
+                <svg v-if="selectedUsers.includes(user.id)" viewBox="0 0 24 24" width="20" height="20" fill="#07c160">
+                  <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="cancel-btn" @click="closeCreateGroup">取消</button>
+          <button class="confirm-btn" @click="confirmCreateGroup" :disabled="!groupName.trim() || selectedUsers.length === 0">确定</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -88,6 +125,10 @@ const messagesRef = ref(null)
 const fileInput = ref(null)
 const previewUrl = ref('')
 const uploading = ref(false)
+const showCreateGroup = ref(false)
+const groupName = ref('')
+const selectedUsers = ref([])
+const allUsers = ref([])
 let subscription = null
 
 const receiverId = route.params.id
@@ -99,6 +140,9 @@ onMounted(async () => {
   subscription = chatStore.subscribeToMessages(receiverId, () => {
     scrollToBottom()
   })
+
+  // 预加载用户列表
+  allUsers.value = await chatStore.fetchUsers()
 })
 
 onUnmounted(() => {
@@ -144,13 +188,45 @@ async function handleImageSelect(e) {
   e.target.value = ''
 }
 
-async function refreshMessages() {
-  messages.value = await chatStore.fetchMessages(receiverId)
-  scrollToBottom()
-}
-
 function previewImage(url) {
   previewUrl.value = url
+}
+
+function formatMsgTime(dateStr) {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  const hour = String(date.getHours()).padStart(2, '0')
+  const minute = String(date.getMinutes()).padStart(2, '0')
+  return `${month}-${day} ${hour}:${minute}`
+}
+
+function toggleUser(userId) {
+  const idx = selectedUsers.value.indexOf(userId)
+  if (idx > -1) {
+    selectedUsers.value.splice(idx, 1)
+  } else {
+    selectedUsers.value.push(userId)
+  }
+}
+
+function closeCreateGroup() {
+  showCreateGroup.value = false
+  groupName.value = ''
+  selectedUsers.value = []
+}
+
+async function confirmCreateGroup() {
+  if (!groupName.value.trim() || selectedUsers.value.length === 0) return
+  
+  try {
+    const group = await chatStore.createGroup(groupName.value.trim(), selectedUsers.value)
+    closeCreateGroup()
+    router.push({ name: 'GroupChat', params: { id: group.id }, query: { name: group.name } })
+  } catch (err) {
+    alert('创建群聊失败')
+  }
 }
 </script>
 
@@ -180,7 +256,7 @@ function previewImage(url) {
   align-items: center;
 }
 
-.refresh-btn {
+.add-btn {
   position: absolute;
   right: 12px;
   background: none;
@@ -233,20 +309,33 @@ function previewImage(url) {
   background: #07c160;
 }
 
+.bubble-wrap {
+  max-width: 65%;
+  margin: 0 10px;
+}
+
 .bubble {
-  max-width: 60%;
   padding: 10px 12px;
   background: #fff;
   border-radius: 4px;
   font-size: 16px;
   line-height: 1.5;
   word-break: break-word;
-  margin: 0 10px;
   position: relative;
 }
 
 .message.mine .bubble {
   background: #95ec69;
+}
+
+.msg-time {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+}
+
+.message.mine .msg-time {
+  text-align: right;
 }
 
 .bubble::before {
@@ -382,5 +471,142 @@ function previewImage(url) {
   100% {
     transform: rotate(360deg);
   }
+}
+
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+
+.modal {
+  width: 90%;
+  max-width: 400px;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.modal-header {
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #eee;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #999;
+  line-height: 1;
+}
+
+.modal-body {
+  padding: 16px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.group-name-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 15px;
+  margin-bottom: 16px;
+  box-sizing: border-box;
+}
+
+.user-list {
+  border: 1px solid #eee;
+  border-radius: 4px;
+}
+
+.user-item {
+  display: flex;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+}
+
+.user-item:last-child {
+  border-bottom: none;
+}
+
+.user-item.selected {
+  background: #f0f9eb;
+}
+
+.user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: #576b95;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  margin-right: 12px;
+}
+
+.user-name {
+  flex: 1;
+  font-size: 15px;
+}
+
+.check-box {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.user-item.selected .check-box {
+  border-color: #07c160;
+}
+
+.modal-footer {
+  padding: 12px 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid #eee;
+}
+
+.cancel-btn {
+  padding: 8px 20px;
+  background: #f5f5f5;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.confirm-btn {
+  padding: 8px 20px;
+  background: #07c160;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.confirm-btn:disabled {
+  background: #a0d9b4;
 }
 </style>
